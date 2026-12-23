@@ -9,24 +9,28 @@ The program creates a random array, gives **the same copy** to every algorithm a
 
 ## 🏁 The race
 
-Random numbers from -1 000 000 to 1 000 000, time in seconds:
+![Sorting time by array size](benchmarks/chart.png)
 
-| Algorithm | n = 1 000 | n = 10 000 | n = 100 000 |
-|---|---:|---:|---:|
-| Bubble | 0.0015 | 0.17 | **23.5** |
-| Insertion | 0.00007 | 0.0066 | 0.65 |
-| Merge | 0.00008 | 0.0009 | 0.0097 |
-| Heap | 0.00003 | 0.0004 | 0.0052 |
-| Quick | 0.00004 | 0.0005 | 0.0056 |
-| Counting | 0.0015 | 0.0026 | **0.0040** |
+Both axes are logarithmic: each step up means 10 times more time. Otherwise bubble sort would squash all the other lines to zero.
 
-*Measured on Linux with `g++ -O2`. Your numbers will be different, but the picture stays the same.*
+Time in seconds:
 
-What the table shows:
+| n | Bubble | Insertion | Quick | Merge | Heap | Counting |
+|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 0.000002 | 0.000001 | 0.000002 | 0.000003 | 0.000002 | 0.000010 |
+| 100 | 0.000050 | 0.000020 | 0.000010 | 0.000020 | 0.000020 | 0.000012 |
+| 1 000 | 0.004 | 0.001 | 0.0001 | 0.0002 | 0.0002 | 0.000016 |
+| 10 000 | 0.17 | 0.03 | 0.0007 | 0.0012 | 0.0013 | 0.00006 |
+| 100 000 | **19.06** | 3.8 | 0.07 | 0.012 | 0.013 | **0.0005** |
 
-- Bubble sort is fine for a small array and hopeless for a big one: 23 seconds against 5 milliseconds.
-- When the array grows 10 times, insertion sort becomes about 100 times slower. That is what $O(n^2)$ looks like in practice.
-- Counting sort is one of the slowest on 1 000 elements and the fastest on 100 000. Its work depends on the range of values, not only on the size.
+The raw data is in [`benchmarks/times.csv`](benchmarks/times.csv).
+
+What the numbers show:
+
+- **On 10 elements the simple algorithms are fine.** Insertion sort is the fastest and counting sort is the slowest.
+- **On 100 000 elements the order is upside down.** Bubble sort needs 19 seconds, counting sort needs half a millisecond.
+- **$O(n^2)$ is easy to see.** When the array grows from 10 000 to 100 000, bubble and insertion sort become more than 100 times slower, while merge and heap sort become only 10 times slower.
+- **Quick sort slows down at the end.** It wins against merge and heap sort up to 10 000 elements and loses on 100 000. A likely reason is repeated values, see below.
 
 ## 📊 Complexity
 
@@ -65,16 +69,29 @@ flowchart TD
 
 **Counting sort** does not compare elements at all. It counts how many times each value appears and writes them back in order. The index is shifted by `min`, so negative numbers work too.
 
-## ⚠️ A weak spot of quick sort
+## ⚠️ Weak spots of quick sort
 
-The pivot here is always the last element. On an already sorted array this is the worst choice, because one part is always empty:
+The pivot here is always the last element, and this causes two problems.
 
-| 50 000 elements | Time |
+**An already sorted array.** One part is always empty, so the array is not really divided. On 50 000 elements:
+
+| Array | Time |
 |---|---:|
 | Random | 0.0026 s |
 | Already sorted | 0.55 s |
 
-The same algorithm becomes about 200 times slower. A random pivot would make this case very unlikely.
+**Many repeated values.** Elements equal to the pivot all go to the same side. On 100 000 random elements:
+
+| Values from | Time |
+|---|---:|
+| -1 000 000 to 1 000 000 | 0.012 s |
+| -1 000 to 1 000 | 0.019 s |
+| -100 to 100 | 0.10 s |
+| -10 to 10 | 0.89 s |
+
+A random pivot helps with the first problem, and splitting into three parts (smaller, equal, bigger) helps with the second.
+
+*These two tables were measured separately on Linux: the first with `-O2`, the second without optimization.*
 
 ## 🔍 Binary search
 
@@ -121,6 +138,7 @@ Every algorithm is checked on one element, a sorted array, a reversed array, rep
 ├── sorting.cpp      algorithms and binary search
 ├── main.cpp         random array and time measurement
 ├── tests.cpp        tests
+├── benchmarks/      chart and raw measurements
 └── CMakeLists.txt
 ```
 
